@@ -43,7 +43,14 @@ MIN_HOLD_BARS = 60
 STOP_BP = 300
 TRAIL_BP = 300
 COOLDOWN_BARS = 240
-MAX_SLIPPAGE_BP = 500
+# A buy fills at the next bar's open: cap how far that open may sit above the
+# close the decision was made on. Measured on the dev window, the largest
+# one-minute move is under 100 bp, so 100 bp never binds there but refuses a
+# buy into an extreme gap-up on the race window. A sell keeps a wide cap: a
+# stop must exit even into a gap-down, never be refused and leave the bot
+# holding through a crash.
+BUY_MAX_SLIPPAGE_BP = 100
+SELL_MAX_SLIPPAGE_BP = 500
 MIN_NOTIONAL = 1_000_000  # 1 USDC in quote units
 
 # Late-window relax tiers (bars into the scored window, no trade filled yet):
@@ -100,7 +107,7 @@ class Rider:
                 "side": "sell",
                 "symbol": SYMBOL,
                 "qty": holding.qty,
-                "max_slippage_bps": MAX_SLIPPAGE_BP,
+                "max_slippage_bps": SELL_MAX_SLIPPAGE_BP,
             }]
         return []
 
@@ -120,8 +127,6 @@ class Rider:
             fast = sum(self.closes[-ENTRY_SMA_BARS:])
             if close * ENTRY_SMA_BARS <= fast:
                 return []
-        if len(self.closes) <= MOMENTUM_BARS:
-            return []
         old = self.closes[-1 - MOMENTUM_BARS]
         if close * 10000 < old * (10000 + threshold):
             return []
@@ -134,7 +139,7 @@ class Rider:
             "side": "buy",
             "symbol": SYMBOL,
             "notional_quote_units": cash,
-            "max_slippage_bps": MAX_SLIPPAGE_BP,
+            "max_slippage_bps": BUY_MAX_SLIPPAGE_BP,
         }]
 
 
